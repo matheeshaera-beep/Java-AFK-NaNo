@@ -44,7 +44,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -308,7 +307,7 @@ fun MorphingToggleButton(
             ) { mode ->
                 when (mode) {
                     "working" -> ExpressiveLoadingIndicator(color = contentColor, size = 20.dp)
-                    "stop" -> Icon(Icons.Default.Stop, contentDescription = "Stop")
+                    "stop" -> Icon(AppIcons.Stop, contentDescription = "Stop")
                     else -> Icon(Icons.Default.PlayArrow, contentDescription = "Start")
                 }
             }

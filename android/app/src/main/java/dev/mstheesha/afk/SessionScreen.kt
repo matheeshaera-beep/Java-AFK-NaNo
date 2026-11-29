@@ -46,16 +46,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SignalCellularAlt
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -397,13 +391,13 @@ fun SessionScreen(
                                         pulse = lowHp,
                                     )
                                     VitalsPill(
-                                        icon = Icons.Default.Restaurant,
+                                        icon = AppIcons.Restaurant,
                                         text = "$food/20",
                                         tint = Color(0xFFFB8C00),
                                     )
                                     if (pingMs > 0) {
                                         VitalsPill(
-                                            icon = Icons.Default.SignalCellularAlt,
+                                            icon = AppIcons.SignalCellularAlt,
                                             text = "${pingMs}ms",
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
@@ -431,7 +425,7 @@ fun SessionScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                 ) {
                                     Icon(
-                                        Icons.Default.Schedule,
+                                        AppIcons.Schedule,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -451,7 +445,7 @@ fun SessionScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                 ) {
                                     Icon(
-                                        Icons.Default.DataUsage,
+                                        AppIcons.DataUsage,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -512,7 +506,7 @@ fun SessionScreen(
                         ),
                         ConnectedButtonItem(
                             label = "Stop",
-                            icon = Icons.Default.Stop,
+                            icon = AppIcons.Stop,
                             contentDescription = "Stop",
                             enabled = state != "disconnected",
                             isDestructive = true,
@@ -552,7 +546,7 @@ fun SessionScreen(
             )
             IconButton(onClick = { if (showChat) session.clearChat() else session.clearLogs() }) {
                 Icon(
-                    Icons.Default.CleaningServices,
+                    AppIcons.CleaningServices,
                     contentDescription = if (showChat) "Clear chat" else "Clear logs",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

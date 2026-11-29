@@ -32,17 +32,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -50,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -148,14 +143,12 @@ private fun AfkApp(isDark: Boolean) {
     var backProgress by remember { mutableFloatStateOf(0f) }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val listScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     fun openServer(id: Long) {
         backProgress = 0f
         selectedId = id
-        scope.launch { drawerState.close() }
     }
 
     // Predictive back gesture from SessionScreen -> ServerListScreen
@@ -171,162 +164,142 @@ private fun AfkApp(isDark: Boolean) {
         }
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            DrawerContent(
-                servers = servers,
-                activeCount = activeCount,
-                selectedId = selectedId,
-                drawerOpen = drawerState.isOpen,
-                onSelectServer = { id -> openServer(id) },
-                onOpenAccounts = {
-                    scope.launch { drawerState.close() }
-                    showAccountsSheet = true
-                },
-                onOpenAppSettings = {
-                    scope.launch { drawerState.close() }
-                    showAppSettingsSheet = true
-                },
-            )
-        },
-    ) {
-        val scaffoldModifier = if (selectedId == null) {
-            Modifier.nestedScroll(listScrollBehavior.nestedScrollConnection)
-        } else {
-            Modifier
-        }
+    val scaffoldModifier = if (selectedId == null) {
+        Modifier.nestedScroll(listScrollBehavior.nestedScrollConnection)
+    } else {
+        Modifier
+    }
 
-        Scaffold(
-            modifier = scaffoldModifier,
-            topBar = {
-                if (selectedId == null) {
-                    LargeTopAppBar(
-                        scrollBehavior = listScrollBehavior,
-                        navigationIcon = {
-                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                                Icon(Icons.Default.Menu, contentDescription = "Menu")
-                            }
-                        },
-                        title = {
-                            Text(
-                                "Java AFK",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        actions = {
-                            if (servers.isNotEmpty()) {
-                                if (activeCount > 0) {
-                                    TextButton(onClick = { AppGraph.stopAllSessions() }) {
-                                        Icon(Icons.Default.Stop, null, Modifier.size(18.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Stop all")
+    Scaffold(
+        modifier = scaffoldModifier,
+        topBar = {
+            if (selectedId == null) {
+                LargeTopAppBar(
+                    scrollBehavior = listScrollBehavior,
+                    title = {
+                        Text(
+                            "Java AFK",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    actions = {
+                        if (servers.isNotEmpty()) {
+                            if (activeCount > 0) {
+                                TextButton(onClick = { AppGraph.stopAllSessions() }) {
+                                    Icon(AppIcons.Stop, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Stop all")
+                                }
+                            } else {
+                                TextButton(onClick = {
+                                    var started = 0
+                                    for (s in servers) {
+                                        if (AppGraph.startServer(ctx, s)) started++ else break
                                     }
-                                } else {
-                                    TextButton(onClick = {
-                                        var started = 0
-                                        for (s in servers) {
-                                            if (AppGraph.startServer(ctx, s)) started++ else break
+                                    if (started < servers.size) {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Reached max concurrent bots limit ($started started)")
                                         }
-                                        if (started < servers.size) {
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar("Reached max concurrent bots limit ($started started)")
-                                            }
-                                        }
-                                    }) {
-                                        Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Start all")
                                     }
+                                }) {
+                                    Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Start all")
                                 }
                             }
-                        },
-                    )
-                } else {
-                    val currentName = servers.firstOrNull { it.id == selectedId }?.name ?: "Session"
-                    TopAppBar(
-                        navigationIcon = {
-                            IconButton(onClick = { selectedId = null }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                            }
-                        },
-                        title = {
-                            Text(
-                                currentName,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                    )
-                }
-            },
-            floatingActionButton = {
-                AnimatedVisibility(
-                    visible = selectedId == null,
-                    enter = if (reduced) fadeIn(tween(120)) else (scaleIn(initialScale = 0.8f) + fadeIn()),
-                    exit = if (reduced) fadeOut(tween(100)) else (scaleOut(targetScale = 0.8f) + fadeOut()),
-                ) {
-                    FloatingActionButton(
-                        onClick = { showAddSheet = true },
-                        shape = RoundedCornerShape(18.dp),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add server")
-                    }
-                }
-            },
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-        ) { padding ->
-            val spatialSlide = AfkMotion.defaultSpatial<IntOffset>()
-            val effectsFade = AfkMotion.defaultEffects<Float>()
-
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-            ) {
-                AnimatedContent(
-                    targetState = selectedId,
-                    transitionSpec = {
-                        if (reduced) {
-                            fadeIn(tween(150)) togetherWith fadeOut(tween(120))
-                        } else if (targetState != null && initialState == null) {
-                            // Forward: Server List -> Session Screen
-                            (slideInHorizontally(spatialSlide) { it / 4 } + fadeIn(effectsFade)) togetherWith
-                                (slideOutHorizontally(spatialSlide) { -it / 6 } + fadeOut(effectsFade))
-                        } else {
-                            // Back: Session Screen -> Server List
-                            (slideInHorizontally(spatialSlide) { -it / 6 } + fadeIn(effectsFade)) togetherWith
-                                (slideOutHorizontally(spatialSlide) { it / 4 } + fadeOut(effectsFade))
+                        }
+                        IconButton(onClick = { showAccountsSheet = true }) {
+                            Icon(AppIcons.ManageAccounts, contentDescription = "Microsoft accounts")
+                        }
+                        IconButton(onClick = { showAppSettingsSheet = true }) {
+                            Icon(AppIcons.Tune, contentDescription = "App settings")
                         }
                     },
-                    label = "root_nav",
-                ) { id ->
-                    if (id == null) {
-                        ServerListScreen(
-                            servers = servers,
-                            snackbarHostState = snackbarHostState,
-                            showAddSheet = showAddSheet,
-                            onDismissAddSheet = { showAddSheet = false },
-                            onSelect = { serverId -> openServer(serverId) },
+                )
+            } else {
+                val currentName = servers.firstOrNull { it.id == selectedId }?.name ?: "Session"
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = { selectedId = null }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    title = {
+                        Text(
+                            currentName,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                    },
+                )
+            }
+        },
+        floatingActionButton = {
+            AnimatedVisibility(
+                visible = selectedId == null,
+                enter = if (reduced) fadeIn(tween(120)) else (scaleIn(initialScale = 0.8f) + fadeIn()),
+                exit = if (reduced) fadeOut(tween(100)) else (scaleOut(targetScale = 0.8f) + fadeOut()),
+            ) {
+                FloatingActionButton(
+                    onClick = { showAddSheet = true },
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Add server")
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { padding ->
+        val spatialSlide = AfkMotion.defaultSpatial<IntOffset>()
+        val effectsFade = AfkMotion.defaultEffects<Float>()
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            AnimatedContent(
+                targetState = selectedId,
+                transitionSpec = {
+                    if (reduced) {
+                        fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                    } else if (targetState != null && initialState == null) {
+                        // Forward: Server List -> Session Screen
+                        (slideInHorizontally(spatialSlide) { it / 4 } + fadeIn(effectsFade)) togetherWith
+                            (slideOutHorizontally(spatialSlide) { -it / 6 } + fadeOut(effectsFade))
                     } else {
-                        val previewScale = 1f - (backProgress * 0.06f)
-                        val previewShift = backProgress * 48f
-                        SessionScreen(
-                            serverId = id,
-                            isDark = isDark,
-                            snackbarHostState = snackbarHostState,
-                            onOpenAccounts = { showAccountsSheet = true },
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = previewScale
-                                scaleY = previewScale
-                                translationX = previewShift
-                            },
-                        )
+                        // Back: Session Screen -> Server List
+                        (slideInHorizontally(spatialSlide) { -it / 6 } + fadeIn(effectsFade)) togetherWith
+                            (slideOutHorizontally(spatialSlide) { it / 4 } + fadeOut(effectsFade))
                     }
+                },
+                label = "root_nav",
+            ) { id ->
+                if (id == null) {
+                    ServerListScreen(
+                        servers = servers,
+                        snackbarHostState = snackbarHostState,
+                        showAddSheet = showAddSheet,
+                        onDismissAddSheet = { showAddSheet = false },
+                        onSelect = { serverId -> openServer(serverId) },
+                    )
+                } else {
+                    val previewScale = 1f - (backProgress * 0.06f)
+                    val previewShift = backProgress * 48f
+                    SessionScreen(
+                        serverId = id,
+                        isDark = isDark,
+                        snackbarHostState = snackbarHostState,
+                        onOpenAccounts = { showAccountsSheet = true },
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = previewScale
+                            scaleY = previewScale
+                            translationX = previewShift
+                        },
+                    )
                 }
             }
         }

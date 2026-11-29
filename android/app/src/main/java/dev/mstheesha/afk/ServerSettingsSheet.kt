@@ -27,9 +27,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -555,7 +552,7 @@ private fun GeneralSettingsTab(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onOpenAccounts) {
-                    Icon(Icons.Default.ManageAccounts, null, Modifier.size(18.dp))
+                    Icon(AppIcons.ManageAccounts, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Manage accounts")
                 }
@@ -926,7 +923,7 @@ private fun SafetySettingsTab(
             )
             IconButton(onClick = { webhookExpanded = !webhookExpanded }) {
                 Icon(
-                    if (webhookExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    if (webhookExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                     contentDescription = "Toggle webhook",
                 )
             }

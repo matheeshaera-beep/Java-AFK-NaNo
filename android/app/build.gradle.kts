@@ -1,9 +1,9 @@
 import java.util.Properties
 
 plugins {
-    id("com.android.application") version "9.4.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.20"
-    id("com.google.devtools.ksp") version "2.3.12"
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 // 3.0 is signed with its own release key (the 2.4 build used the shared debug
@@ -41,8 +41,8 @@ android {
         applicationId = "dev.mstheesha.afk.java"
         minSdk = 35
         targetSdk = 36
-        versionCode = 13
-        versionName = "3.9"
+        versionCode = 14
+        versionName = "3.99"
     }
 
     buildTypes {
@@ -88,7 +88,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.19.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
