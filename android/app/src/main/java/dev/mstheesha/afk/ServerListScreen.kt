@@ -1,16 +1,15 @@
 package dev.mstheesha.afk
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -18,8 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -52,7 +53,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -220,16 +220,6 @@ private fun ServerRow(
     val isConnected = state == "connected"
     val isWorking = state == "connecting" || state == "authenticating" || state == "reconnecting"
     val isActive = isConnected || isWorking
-    val statusLabel = when {
-        isConnected -> "Connected"
-        isWorking -> state.replaceFirstChar { it.uppercase() }
-        else -> "Offline"
-    }
-    val statusColor = when {
-        isConnected -> MaterialTheme.colorScheme.primary
-        isWorking -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
 
     val reduced = LocalReducedMotion.current
     val effects = AfkMotion.defaultEffects<androidx.compose.ui.graphics.Color>()
@@ -277,7 +267,7 @@ private fun ServerRow(
 
             Column(
                 Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     server.name,
@@ -285,27 +275,13 @@ private fun ServerRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        server.host,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(statusColor.copy(alpha = 0.14f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        Text(statusLabel, style = MaterialTheme.typography.labelSmall, color = statusColor)
-                    }
-                }
+                Text(
+                    server.host,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (isConnected) {
                     val hearts = String.format(Locale.US, "%.0f", (health / 2f).coerceAtLeast(0f))
                     Text(
@@ -377,7 +353,7 @@ private data class ServerDraft(
 
 /**
  * Keyboard-friendly Material 3 ModalBottomSheet for adding or editing a server
- * (replaces the rigid AlertDialog) with smooth [AnimatedVisibility] on offline username.
+ * with unified sheet height and smooth [SmoothExpand] on the offline username field.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -397,89 +373,91 @@ private fun ServerEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight(SHEET_HEIGHT_FRACTION)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge)
 
-            OutlinedTextField(
-                value = draft.name,
-                onValueChange = { onChange(draft.copy(name = it)) },
-                label = { Text("Name") },
-                placeholder = { Text("My Survival SMP") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedTextField(
-                    value = draft.host,
-                    onValueChange = { raw ->
-                        val colon = raw.lastIndexOf(':')
-                        if (colon > 0 && raw.indexOf(':') == colon) {
-                            val h = raw.substring(0, colon)
-                            val p = raw.substring(colon + 1)
-                            if (p.all(Char::isDigit) && p.isNotEmpty()) {
-                                onChange(draft.copy(host = h, port = p))
-                                return@OutlinedTextField
-                            }
-                        }
-                        onChange(draft.copy(host = raw))
-                    },
-                    label = { Text("Host (or host:port)") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1.7f),
-                )
-                OutlinedTextField(
-                    value = draft.port,
-                    onValueChange = { onChange(draft.copy(port = it)) },
-                    label = { Text("Port") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = !draft.portValid,
-                    modifier = Modifier.weight(0.9f),
-                )
-            }
-            if (!draft.portValid) {
-                Text(
-                    "Port must be between 1 and 65535",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Microsoft account (online)", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Turn off for offline / cracked servers.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = draft.onlineMode,
-                    onCheckedChange = { onChange(draft.copy(onlineMode = it)) },
-                )
-            }
-
-            AnimatedVisibility(visible = !draft.onlineMode) {
-                OutlinedTextField(
-                    value = draft.username,
-                    onValueChange = { onChange(draft.copy(username = it)) },
-                    label = { Text("Offline username") },
-                    placeholder = { Text("AFKBot") },
+                    value = draft.name,
+                    onValueChange = { onChange(draft.copy(name = it)) },
+                    label = { Text("Name") },
+                    placeholder = { Text("My Survival SMP") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedTextField(
+                        value = draft.host,
+                        onValueChange = { raw ->
+                            val colon = raw.lastIndexOf(':')
+                            if (colon > 0 && raw.indexOf(':') == colon) {
+                                val h = raw.substring(0, colon)
+                                val p = raw.substring(colon + 1)
+                                if (p.all(Char::isDigit) && p.isNotEmpty()) {
+                                    onChange(draft.copy(host = h, port = p))
+                                    return@OutlinedTextField
+                                }
+                            }
+                            onChange(draft.copy(host = raw))
+                        },
+                        label = { Text("Host (or host:port)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1.7f),
+                    )
+                    OutlinedTextField(
+                        value = draft.port,
+                        onValueChange = { onChange(draft.copy(port = it)) },
+                        label = { Text("Port") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = !draft.portValid,
+                        modifier = Modifier.weight(0.9f),
+                    )
+                }
+                if (!draft.portValid) {
+                    Text(
+                        "Port must be between 1 and 65535",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                Column(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Microsoft account (online)", style = MaterialTheme.typography.bodyLarge)
+                        Switch(
+                            checked = draft.onlineMode,
+                            onCheckedChange = { onChange(draft.copy(onlineMode = it)) },
+                        )
+                    }
+                    SmoothExpand(visible = !draft.onlineMode, topSpacing = 8.dp) {
+                        OutlinedTextField(
+                            value = draft.username,
+                            onValueChange = { onChange(draft.copy(username = it)) },
+                            label = { Text("Offline username") },
+                            placeholder = { Text("AFKBot") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
 
             Row(

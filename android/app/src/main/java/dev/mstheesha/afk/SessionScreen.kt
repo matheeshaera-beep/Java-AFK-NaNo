@@ -227,8 +227,10 @@ fun SessionScreen(
         }
     }
 
-    LaunchedEffect(serverId) {
+    LaunchedEffect(serverId, state == "connected") {
         session.flushBuffersIfDirty()
+        session.refreshCounters()
+        if (state != "connected") return@LaunchedEffect
         while (true) {
             delay(1000)
             session.refreshCounters()
@@ -426,19 +428,13 @@ fun SessionScreen(
                                 ) {
                                     Icon(
                                         AppIcons.Schedule,
-                                        contentDescription = null,
+                                        contentDescription = "AFK time",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
                                     )
-                                    Column {
-                                        Text(
-                                            "AFK TIME",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        AnimatedTimerText(formatAfkTime(afkSeconds))
-                                    }
+                                    AnimatedTimerText(formatAfkTime(afkSeconds))
                                 }
-                                VerticalDivider(modifier = Modifier.height(34.dp))
+                                VerticalDivider(modifier = Modifier.height(26.dp))
                                 Row(
                                     Modifier.weight(1f),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -446,15 +442,11 @@ fun SessionScreen(
                                 ) {
                                     Icon(
                                         AppIcons.DataUsage,
-                                        contentDescription = null,
+                                        contentDescription = "Data used",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
                                     )
-                                    Column {
-                                        Text(
-                                            "DATA USED",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                    Column(horizontalAlignment = Alignment.Start) {
                                         Text(
                                             formatBytes(sessionData),
                                             style = MaterialTheme.typography.titleMedium.copy(
@@ -533,7 +525,7 @@ fun SessionScreen(
             }
         }
 
-        // Console header: animated pill segmented switcher + Clear button
+        // Console header: animated pill segmented switcher + Copy & Clear buttons
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -544,12 +536,39 @@ fun SessionScreen(
                 onSelect = { idx -> showChat = (idx == 1) },
                 hasUnreadChat = hasUnreadChat,
             )
-            IconButton(onClick = { if (showChat) session.clearChat() else session.clearLogs() }) {
-                Icon(
-                    AppIcons.CleaningServices,
-                    contentDescription = if (showChat) "Clear chat" else "Clear logs",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = {
+                        val content = if (showChat) {
+                            chat.joinToString("\n") { it.text }
+                        } else {
+                            logs.joinToString("\n")
+                        }
+                        if (content.isBlank()) {
+                            scope.launch { snackbarHostState.showSnackbar("Nothing to copy") }
+                        } else {
+                            val cm = ctx.getSystemService(ClipboardManager::class.java)
+                            cm?.setPrimaryClip(ClipData.newPlainText(if (showChat) "chat" else "logs", content))
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            scope.launch {
+                                snackbarHostState.showSnackbar(if (showChat) "Chat copied" else "Logs copied")
+                            }
+                        }
+                    },
+                ) {
+                    Icon(
+                        AppIcons.ContentCopy,
+                        contentDescription = if (showChat) "Copy chat" else "Copy logs",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = { if (showChat) session.clearChat() else session.clearLogs() }) {
+                    Icon(
+                        AppIcons.CleaningServices,
+                        contentDescription = if (showChat) "Clear chat" else "Clear logs",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 

@@ -128,7 +128,7 @@ class AfkService : Service() {
             Intent(this, AfkService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val title = if (names.size == 1) "Java AFK · 1 bot active" else "Java AFK · ${names.size} bots active"
+        val title = if (names.size == 1) "Java AFK NaNo · 1 bot active" else "Java AFK NaNo · ${names.size} bots active"
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(names.joinToString(", "))

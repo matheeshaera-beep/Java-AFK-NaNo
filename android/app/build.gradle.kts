@@ -41,8 +41,8 @@ android {
         applicationId = "dev.mstheesha.afk.java"
         minSdk = 35
         targetSdk = 36
-        versionCode = 14
-        versionName = "3.99"
+        versionCode = 15
+        versionName = "4.0"
     }
 
     buildTypes {

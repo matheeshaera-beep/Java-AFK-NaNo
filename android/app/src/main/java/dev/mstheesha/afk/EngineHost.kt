@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Owns the ONE engine for the whole process. Every [ServerSession] registers a
- * listener before starting its bot; the engine thread looks them up by id when
- * it has something to report. No polling, no local socket, no Node runtime.
+ * Owns the ONE engine for the whole process, instantiated lazily on first bot
+ * start or account sign-in so an idle app creates zero engine threads,
+ * selectors, or compression buffers.
  */
 object EngineHost {
 
@@ -24,19 +24,34 @@ object EngineHost {
     @Volatile
     private var tokenStore: KeystoreTokenStore? = null
 
+    @Volatile
+    private var pendingUiVisible = true
+
+    @Volatile
+    private var pendingNetworkAvailable = true
+
     @Synchronized
     fun init(context: Context) {
-        if (engineInstance != null) return
-        val store = KeystoreTokenStore(context)
-        tokenStore = store
-        engineInstance = AfkEngine(
-            listenerFactory = { id -> listeners[id] ?: NoopListener },
-            tokenStore = store,
-        )
+        if (tokenStore == null) {
+            tokenStore = KeystoreTokenStore(context)
+        }
     }
 
-    fun engine(): AfkEngine = engineInstance
-        ?: throw IllegalStateException("EngineHost.init() was not called")
+    fun engine(): AfkEngine {
+        engineInstance?.let { return it }
+        synchronized(this) {
+            engineInstance?.let { return it }
+            val store = tokenStore ?: throw IllegalStateException("EngineHost.init() was not called")
+            return AfkEngine(
+                listenerFactory = { id -> listeners[id] ?: NoopListener },
+                tokenStore = store,
+            ).also {
+                it.setUiVisible(pendingUiVisible)
+                it.setNetworkAvailable(pendingNetworkAvailable)
+                engineInstance = it
+            }
+        }
+    }
 
     fun accountsFlow(): StateFlow<List<AccountInfo>> = tokenStore?.accounts ?: emptyAccounts
 
@@ -61,10 +76,12 @@ object EngineHost {
     }
 
     fun setUiVisible(visible: Boolean) {
+        pendingUiVisible = visible
         engineInstance?.setUiVisible(visible)
     }
 
     fun setNetworkAvailable(available: Boolean) {
+        pendingNetworkAvailable = available
         engineInstance?.setNetworkAvailable(available)
     }
 

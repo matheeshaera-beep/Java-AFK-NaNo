@@ -53,10 +53,6 @@ object AppGraph {
         sessions.values.any { it.state.value in ACTIVE_STATES }
     }
 
-    fun totalSessionBytes(): Long = synchronized(sessions) {
-        sessions.values.sumOf { it.sessionDataBytes.value }
-    }
-
     lateinit var db: AfkDatabase
         private set
 

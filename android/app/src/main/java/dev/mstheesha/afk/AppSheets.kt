@@ -1,6 +1,5 @@
 package dev.mstheesha.afk
 
-import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -14,17 +13,21 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,8 +37,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -47,24 +52,29 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Clean bottom sheet for managing multiple encrypted Microsoft accounts, with
- * confirmation before removing a signed-in account.
+ * Unified-height bottom sheet for managing encrypted Microsoft accounts,
+ * displaying each account's Minecraft skin head avatar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,6 +96,7 @@ fun AccountsSheet(onDismiss: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight(SHEET_HEIGHT_FRACTION)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp),
@@ -96,70 +107,76 @@ fun AccountsSheet(onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text("Microsoft accounts", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "Stored with Android Keystore AES-GCM encryption.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text("Microsoft accounts", style = MaterialTheme.typography.titleLarge)
                 TextButton(onClick = onDismiss) { Text("Done") }
             }
 
-            if (accounts.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        "No Microsoft accounts signed in yet. Add one here or start any online-mode server.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-            } else {
-                accounts.forEach { acc ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (accounts.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(
-                            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        Text(
+                            "No accounts signed in yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                } else {
+                    accounts.forEach { acc ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Icon(
-                                Icons.Default.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(acc.name, style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    if (acc.key == KeystoreTokenStore.DEFAULT_KEY) "Default slot"
-                                    else "Alt · ${acc.uuid.take(8)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Row(
+                                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PlayerAvatar(
+                                    uuid = acc.uuid,
+                                    name = acc.name,
+                                    size = 38.dp,
+                                    cornerRadius = 10.dp,
                                 )
-                            }
-                            IconButton(onClick = { pendingDelete = acc }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Remove account")
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        acc.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        if (acc.key == KeystoreTokenStore.DEFAULT_KEY) "Default"
+                                        else "Alt · ${acc.uuid.take(8)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(onClick = { pendingDelete = acc }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Remove account")
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if (statusError != null) {
-                Text(
-                    statusError!!,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                if (statusError != null) {
+                    Text(
+                        statusError!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
 
             Button(
@@ -250,8 +267,8 @@ fun AccountsSheet(onDismiss: () -> Unit) {
 }
 
 /**
- * Clean bottom sheet for app-wide appearance, battery/network guardrails,
- * bot concurrency limit, and quick chat commands — all wired to reactive [Prefs] StateFlows.
+ * Unified-height, tabbed bottom sheet for app-wide settings:
+ * Appearance · Guardrails · Console.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -260,7 +277,11 @@ fun AppSettingsSheet(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val haptics = LocalHapticFeedback.current
+    val reduced = LocalReducedMotion.current
+    val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
 
     val themeMode by Prefs.themeModeFlow.collectAsState()
     val dynamicColor by Prefs.dynamicColorFlow.collectAsState()
@@ -290,201 +311,236 @@ fun AppSettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .fillMaxHeight(SHEET_HEIGHT_FRACTION)
+                .navigationBarsPadding(),
         ) {
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("App settings", style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = onDismiss) { Text("Done") }
-            }
-
-            // Appearance
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Appearance",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        ThemeMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = themeMode == mode,
-                                onClick = { Prefs.setThemeMode(context, mode) },
-                                label = { Text(mode.label) },
-                            )
-                        }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Material You colors", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "Match wallpaper accent colors instead of signature green.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = dynamicColor,
-                            onCheckedChange = { Prefs.setDynamicColor(context, it) },
-                        )
-                    }
+                TextButton(onClick = onDismiss) {
+                    Text("Done", fontWeight = FontWeight.SemiBold)
                 }
             }
 
-            // Network & Battery Guardrails
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
+            Spacer(Modifier.height(6.dp))
+
+            val tabs = listOf("Appearance", "Guardrails", "Console")
+            PrimaryTabRow(
+                selectedTabIndex = pagerState.currentPage,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Battery & network guardrails",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                tabs.forEachIndexed { idx, title ->
+                    Tab(
+                        selected = pagerState.currentPage == idx,
+                        onClick = {
+                            if (pagerState.currentPage != idx) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                scope.launch {
+                                    if (reduced) pagerState.scrollToPage(idx)
+                                    else pagerState.animateScrollToPage(idx)
+                                }
+                            }
+                        },
+                        text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Background execution", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                if (ignoringBatteryOpt) {
-                                    "Unrestricted — Android won't sleep active bots."
-                                } else {
-                                    "Disable battery optimization so bots stay connected."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (ignoringBatteryOpt) {
+                }
+            }
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalAlignment = Alignment.Top,
+            ) { page ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    when (page) {
+                        0 -> {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text(
-                                    "Unrestricted",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                )
-                            }
-                        } else {
-                            TextButton(onClick = { requestIgnoreBatteryOptimizations(context) }) {
-                                Text("Allow")
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        "Theme",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        ThemeMode.entries.forEach { mode ->
+                                            FilterChip(
+                                                selected = themeMode == mode,
+                                                onClick = { Prefs.setThemeMode(context, mode) },
+                                                label = { Text(mode.label) },
+                                            )
+                                        }
+                                    }
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("Material You colors", style = MaterialTheme.typography.bodyLarge)
+                                        Switch(
+                                            checked = dynamicColor,
+                                            onCheckedChange = { Prefs.setDynamicColor(context, it) },
+                                        )
+                                    }
+                                }
                             }
                         }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Wi-Fi only", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "Pause reconnects on mobile data to avoid overnight data usage.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+
+                        1 -> {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        "Power & network",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("Background execution", style = MaterialTheme.typography.bodyLarge)
+                                        if (ignoringBatteryOpt) {
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = MaterialTheme.colorScheme.primaryContainer,
+                                            ) {
+                                                Text(
+                                                    "Unrestricted",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                )
+                                            }
+                                        } else {
+                                            TextButton(onClick = { requestIgnoreBatteryOptimizations(context) }) {
+                                                Text("Allow")
+                                            }
+                                        }
+                                    }
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("Wi-Fi only", style = MaterialTheme.typography.bodyLarge)
+                                        Switch(
+                                            checked = wifiOnly,
+                                            onCheckedChange = { v ->
+                                                Prefs.setWifiOnly(context, v)
+                                                if (AppGraph.hasActiveSessions()) {
+                                                    context.startService(
+                                                        Intent(context, AfkService::class.java)
+                                                            .setAction(AfkService.ACTION_REFRESH_GUARD),
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        "Limits",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Auto-stop on low battery", style = MaterialTheme.typography.bodyMedium)
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            listOf(0 to "Off", 10 to "10%", 15 to "15%", 20 to "20%").forEach { (pct, label) ->
+                                                FilterChip(
+                                                    selected = batteryGuard == pct,
+                                                    onClick = { Prefs.setBatteryGuardPercent(context, pct) },
+                                                    label = { Text(label) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Max concurrent bots", style = MaterialTheme.typography.bodyMedium)
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            listOf(0 to "Unlimited", 3 to "3", 6 to "6", 10 to "10").forEach { (cap, label) ->
+                                                FilterChip(
+                                                    selected = maxBots == cap,
+                                                    onClick = { Prefs.setMaxBots(context, cap) },
+                                                    label = { Text(label) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        Switch(
-                            checked = wifiOnly,
-                            onCheckedChange = { v ->
-                                Prefs.setWifiOnly(context, v)
-                                if (AppGraph.hasActiveSessions()) {
-                                    context.startService(
-                                        Intent(context, AfkService::class.java)
-                                            .setAction(AfkService.ACTION_REFRESH_GUARD),
+
+                        2 -> {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        "Chat console",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("Show chat timestamps", style = MaterialTheme.typography.bodyLarge)
+                                        Switch(
+                                            checked = timestamps,
+                                            onCheckedChange = { Prefs.setChatTimestamps(context, it) },
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = quickCmdsText,
+                                        onValueChange = {
+                                            quickCmdsText = it
+                                            val list = it.split('\n').map { s -> s.trim() }.filter { s -> s.isNotEmpty() }
+                                            Prefs.setQuickCommands(context, list)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Quick commands (one per line)") },
+                                        minLines = 3,
+                                        maxLines = 5,
                                     )
                                 }
-                            },
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Auto-stop on low battery (unplugged)", style = MaterialTheme.typography.bodyLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(0 to "Off", 10 to "10%", 15 to "15%", 20 to "20%").forEach { (pct, label) ->
-                                FilterChip(
-                                    selected = batteryGuard == pct,
-                                    onClick = { Prefs.setBatteryGuardPercent(context, pct) },
-                                    label = { Text(label) },
-                                )
                             }
                         }
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Max concurrent bots", style = MaterialTheme.typography.bodyLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(0 to "Unlimited", 3 to "3", 6 to "6", 10 to "10").forEach { (cap, label) ->
-                                FilterChip(
-                                    selected = maxBots == cap,
-                                    onClick = { Prefs.setMaxBots(context, cap) },
-                                    label = { Text(label) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Console preferences
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Chat console",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text("Show chat timestamps", style = MaterialTheme.typography.bodyLarge)
-                        Switch(
-                            checked = timestamps,
-                            onCheckedChange = { Prefs.setChatTimestamps(context, it) },
-                        )
-                    }
-                    OutlinedTextField(
-                        value = quickCmdsText,
-                        onValueChange = {
-                            quickCmdsText = it
-                            val list = it.split('\n').map { s -> s.trim() }.filter { s -> s.isNotEmpty() }
-                            Prefs.setQuickCommands(context, list)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Quick-command chips (one per line)") },
-                        minLines = 2,
-                        maxLines = 4,
-                    )
                 }
             }
 
@@ -495,35 +551,46 @@ fun AppSettingsSheet(
 
 @Composable
 private fun SettingsFooter() {
-    val app = LocalContext.current.applicationContext as Application
+    val activeCount by AppGraph.activeCount.collectAsState(initial = 0)
     var stats by remember { mutableStateOf<AppStats?>(null) }
     var smoothCpu by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(Unit) {
+    // Sample once on open (plus one short delta for CPU%), then only keep polling
+    // while bots are actually running — zero wakeups when idle.
+    LaunchedEffect(activeCount > 0) {
+        val first = withContext(Dispatchers.IO) { ResourceMonitor.sample() }
+        stats = first
+        if (activeCount <= 0) {
+            delay(1500)
+            val second = withContext(Dispatchers.IO) { ResourceMonitor.sample() }
+            stats = second
+            smoothCpu = second.cpuPercent
+            return@LaunchedEffect
+        }
         while (true) {
-            val sample = withContext(Dispatchers.IO) { ResourceMonitor.sample(app) }
+            delay(4000)
+            val sample = withContext(Dispatchers.IO) { ResourceMonitor.sample() }
             stats = sample
             smoothCpu =
                 if (smoothCpu == 0f) sample.cpuPercent
                 else smoothCpu * 0.65f + sample.cpuPercent * 0.35f
-            delay(4000)
         }
     }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stats?.let { "CPU %.0f%% · RAM %d MB".format(smoothCpu, it.rssMB) } ?: "Sampling usage…",
+            text = stats?.let { "CPU %.0f%% · RAM %d MB".format(smoothCpu, it.rssMB) } ?: "Sampling…",
             style = MaterialTheme.typography.labelSmall.tabular(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            text = "v${BuildConfig.VERSION_NAME}",
+            text = "Java AFK NaNo v${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.labelSmall.tabular(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

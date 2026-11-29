@@ -67,3 +67,15 @@ cd android
 `PacketIds.kt` covers releases 1.8 through 26.1 (46 protocols). 26.2 / 26.3
 have no upstream packet data yet; adding them is a generator change plus a
 regenerated table.
+
+# GitHub Release Publishing Rule
+
+Whenever I ask to release, ship, or publish a new version (e.g., v4.0), execute every step below in order and do not stop at `git push`:
+
+1. Bump the version and build the minified release APK (`:app:assembleRelease`).
+2. Copy the built APK to `dist/JavaAFK-<version>.apk`, then commit and push to `main`.
+3. Create and publish a non-draft GitHub Release tagged `v<version>` titled `Java AFK NaNo v<version>`, explicitly marked as **Latest** (never draft or pre-release).
+4. Trigger or wait for `.github/workflows/attach-release.yml` to finish and confirm the workflow run succeeded.
+5. Verify via GitHub API or `gh release view v<version>` that the release is `Latest` and `JavaAFK-<version>.apk` is attached with `state: uploaded`.
+6. Reply with the Release URL, the direct APK download URL, the APK file size, and the `attach-release.yml` run status.
+

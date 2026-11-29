@@ -1,6 +1,5 @@
 package dev.mstheesha.afk
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -199,6 +199,7 @@ fun ServerSettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight(SHEET_HEIGHT_FRACTION)
                 .navigationBarsPadding(),
         ) {
             // Header
@@ -227,7 +228,7 @@ fun ServerSettingsSheet(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             val tabs = listOf("General", "Commands", "AFK", "Safety")
             PrimaryTabRow(
@@ -261,7 +262,7 @@ fun ServerSettingsSheet(
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 340.dp, max = 520.dp),
+                    .weight(1f),
                 verticalAlignment = Alignment.Top,
             ) { page ->
                 // Each page owns its own independent ScrollState.
@@ -270,7 +271,7 @@ fun ServerSettingsSheet(
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     when (page) {
                         0 -> GeneralSettingsTab(
@@ -351,7 +352,6 @@ fun ServerSettingsSheet(
 @Composable
 private fun SettingsCard(
     title: String,
-    subtitle: String? = null,
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -363,20 +363,11 @@ private fun SettingsCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
             content()
         }
     }
@@ -406,15 +397,7 @@ private fun GeneralSettingsTab(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text("Minecraft version", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Auto-detect works on most servers. Applies on next Start.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
+            Text("Minecraft version", style = MaterialTheme.typography.bodyLarge)
             Box {
                 OutlinedButton(onClick = { versionMenuOpen = true }) {
                     Text(
@@ -431,7 +414,7 @@ private fun GeneralSettingsTab(
                             .heightIn(max = 320.dp)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        VersionPickerItem("Auto-detect (recommended)", protocolValue == 0) {
+                        VersionPickerItem("Auto-detect", protocolValue == 0) {
                             onPickProtocol(0)
                             versionMenuOpen = false
                         }
@@ -456,7 +439,7 @@ private fun GeneralSettingsTab(
             ) {
                 Text("View distance", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    if (viewDistance == 2) "2 chunks · min data" else "$viewDistance chunks",
+                    if (viewDistance == 2) "2 chunks · min" else "$viewDistance chunks",
                     style = MaterialTheme.typography.labelMedium.tabular(),
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -467,18 +450,10 @@ private fun GeneralSettingsTab(
                 valueRange = 2f..12f,
                 steps = 9,
             )
-            Text(
-                "Lower saves battery & data; 2 chunks is enough for AFK.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 
-    SettingsCard(
-        title = "Incoming chat",
-        subtitle = "Filtered at protocol level to save bandwidth. Sending always works.",
-    ) {
+    SettingsCard(title = "Incoming chat") {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -502,20 +477,37 @@ private fun GeneralSettingsTab(
         if (server.onlineMode) {
             var accountMenuOpen by remember { mutableStateOf(false) }
             val activeKey = accountKey.ifBlank { KeystoreTokenStore.DEFAULT_KEY }
-            val activeLabel = accounts.firstOrNull { it.key == activeKey }?.name
-                ?: if (activeKey == KeystoreTokenStore.DEFAULT_KEY) "Default Microsoft account" else activeKey
+            val activeAccount = accounts.firstOrNull { it.key == activeKey }
+            val activeLabel = activeAccount?.name
+                ?: if (activeKey == KeystoreTokenStore.DEFAULT_KEY) "Default slot" else activeKey
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Microsoft account", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        activeLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (activeAccount != null) {
+                        PlayerAvatar(
+                            uuid = activeAccount.uuid,
+                            name = activeAccount.name,
+                            size = 32.dp,
+                            cornerRadius = 8.dp,
+                        )
+                    }
+                    Column {
+                        Text("Microsoft account", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            activeLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Box {
                     OutlinedButton(onClick = { accountMenuOpen = true }) {
@@ -554,7 +546,7 @@ private fun GeneralSettingsTab(
                 OutlinedButton(onClick = onOpenAccounts) {
                     Icon(AppIcons.ManageAccounts, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Manage accounts")
+                    Text("Accounts")
                 }
                 TextButton(onClick = onClearToken) {
                     Icon(Icons.Default.Close, null, Modifier.size(18.dp))
@@ -564,13 +556,8 @@ private fun GeneralSettingsTab(
             }
         } else {
             Text(
-                "Offline mode · Username: ${server.username.ifBlank { "AFKBot" }}",
+                "Offline · ${server.username.ifBlank { "AFKBot" }}",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                "Switch to Microsoft account from the server Edit menu.",
-                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -591,17 +578,14 @@ private fun CommandsSettingsTab(
 ) {
     var showAddTrigger by remember { mutableStateOf(false) }
 
-    SettingsCard(
-        title = "Startup commands",
-        subtitle = "One command or message per line — sent in order after joining.",
-    ) {
+    SettingsCard(title = "Startup commands") {
         OutlinedTextField(
             value = chatCommand,
             onValueChange = onChatCommand,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("/login mypass\n/server survival\n/home farm") },
+            placeholder = { Text("/login mypass\n/server survival") },
             minLines = 2,
-            maxLines = 5,
+            maxLines = 4,
         )
         Row(
             Modifier.fillMaxWidth(),
@@ -626,13 +610,10 @@ private fun CommandsSettingsTab(
         }
     }
 
-    SettingsCard(
-        title = "Chat auto-triggers",
-        subtitle = "Automatically reply when chat contains specific text (e.g. lobby kicks or /tpa).",
-    ) {
+    SettingsCard(title = "Chat auto-triggers") {
         if (triggers.isEmpty()) {
             Text(
-                "No triggers configured.",
+                "No triggers yet.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -734,10 +715,7 @@ private fun AfkSettingsTab(
     autoStopMinutes: Int,
     onAutoStopMinutes: (Int) -> Unit,
 ) {
-    SettingsCard(
-        title = "Anti-AFK movement",
-        subtitle = "Runs on a randomized 20–40 s schedule to look natural.",
-    ) {
+    SettingsCard(title = "Anti-AFK movement") {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -746,7 +724,7 @@ private fun AfkSettingsTab(
                 "off" to "Off",
                 "jump" to "Jump",
                 "look" to "Look",
-                "mix" to "Mix (Jump + Look)",
+                "mix" to "Mix",
             ).forEach { (value, label) ->
                 FilterChip(
                     selected = antiAfkMode == value,
@@ -755,17 +733,6 @@ private fun AfkSettingsTab(
                 )
             }
         }
-        val desc = when (antiAfkMode) {
-            "off" -> "Bot stays completely still (only answers server keep-alives)."
-            "look" -> "Subtle random head turns without changing coordinates."
-            "mix" -> "Alternates between gentle jumps and subtle head turns."
-            else -> "Small in-place jumps every 20–40 s."
-        }
-        Text(
-            desc,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 
     SettingsCard("Session lifecycle") {
@@ -774,14 +741,7 @@ private fun AfkSettingsTab(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text("Auto-respawn on death", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Turn off to disconnect and stay safe if killed.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text("Auto-respawn on death", style = MaterialTheme.typography.bodyLarge)
             Switch(checked = autoRespawn, onCheckedChange = onAutoRespawn)
         }
 
@@ -825,118 +785,118 @@ private fun SafetySettingsTab(
     onWebhookUrl: (String) -> Unit,
 ) {
     var webhookExpanded by remember { mutableStateOf(webhookUrl.isNotBlank()) }
+    var lastLowHp by remember { mutableIntStateOf(if (lowHealthThreshold > 0) lowHealthThreshold else 8) }
+    if (lowHealthThreshold > 0) lastLowHp = lowHealthThreshold
 
     SettingsCard("Low-health protection") {
         val enabled = lowHealthThreshold > 0
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Disconnect on low health", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Stops bot immediately if hurt by mobs or players.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Disconnect on low HP", style = MaterialTheme.typography.bodyLarge)
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = { on -> onLowHealthThreshold(if (on) lastLowHp.coerceIn(2, 18) else 0) },
                 )
             }
-            Switch(
-                checked = enabled,
-                onCheckedChange = { on -> onLowHealthThreshold(if (on) 8 else 0) },
-            )
-        }
-        AnimatedVisibility(visible = enabled) {
-            Column {
-                val hearts = (lowHealthThreshold.coerceIn(2, 18)) / 2
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Disconnect at or below", style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        "♥ $hearts / 10 hearts",
-                        style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = MaterialTheme.colorScheme.error,
+            SmoothExpand(visible = enabled, topSpacing = 6.dp) {
+                val displayVal = lastLowHp.coerceIn(2, 18)
+                val hearts = displayVal / 2
+                Column {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Threshold", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "♥ $hearts / 10",
+                            style = MaterialTheme.typography.labelMedium.tabular(),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    Slider(
+                        value = displayVal.toFloat(),
+                        onValueChange = {
+                            val even = ((it / 2f).roundToInt() * 2).coerceIn(2, 18)
+                            lastLowHp = even
+                            onLowHealthThreshold(even)
+                        },
+                        valueRange = 2f..18f,
+                        steps = 7,
                     )
                 }
-                Slider(
-                    value = lowHealthThreshold.coerceIn(2, 18).toFloat(),
-                    onValueChange = {
-                        val even = ((it / 2f).roundToInt() * 2).coerceIn(2, 18)
-                        onLowHealthThreshold(even)
-                    },
-                    valueRange = 2f..18f,
-                    steps = 7,
+            }
+        }
+    }
+
+    SettingsCard(title = "Alerts") {
+        Column(Modifier.fillMaxWidth()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf(
+                    AlertFlags.KICK to "Kick / Ban",
+                    AlertFlags.DEATH to "Death",
+                    AlertFlags.LOW_HEALTH to "Low HP",
+                    AlertFlags.WHISPER to "Whispers",
+                    AlertFlags.KEYWORD to "Keyword",
+                ).forEach { (flag, label) ->
+                    val checked = (alertsMask and flag) != 0
+                    FilterChip(
+                        selected = checked,
+                        onClick = {
+                            onAlertsMask(if (checked) alertsMask and flag.inv() else alertsMask or flag)
+                        },
+                        label = { Text(label) },
+                    )
+                }
+            }
+            SmoothExpand(visible = (alertsMask and AlertFlags.KEYWORD) != 0, topSpacing = 8.dp) {
+                OutlinedTextField(
+                    value = alertKeyword,
+                    onValueChange = onAlertKeyword,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Alert keyword") },
+                    placeholder = { Text("e.g. your username") },
+                    singleLine = true,
                 )
             }
         }
     }
 
-    SettingsCard(
-        title = "Alerts",
-        subtitle = "Send a phone notification (and webhook if set) when these happen.",
-    ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            listOf(
-                AlertFlags.KICK to "Kick / Ban",
-                AlertFlags.DEATH to "Death",
-                AlertFlags.LOW_HEALTH to "Low HP",
-                AlertFlags.WHISPER to "Whispers",
-                AlertFlags.KEYWORD to "Keyword",
-            ).forEach { (flag, label) ->
-                val checked = (alertsMask and flag) != 0
-                FilterChip(
-                    selected = checked,
-                    onClick = {
-                        onAlertsMask(if (checked) alertsMask and flag.inv() else alertsMask or flag)
-                    },
-                    label = { Text(label) },
+    SettingsCard("Discord webhook") {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    if (webhookUrl.isNotBlank()) "Configured" else "Optional",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (webhookUrl.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                IconButton(onClick = { webhookExpanded = !webhookExpanded }) {
+                    Icon(
+                        if (webhookExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
+                        contentDescription = "Toggle webhook",
+                    )
+                }
+            }
+            SmoothExpand(visible = webhookExpanded, topSpacing = 6.dp) {
+                OutlinedTextField(
+                    value = webhookUrl,
+                    onValueChange = onWebhookUrl,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Webhook URL") },
+                    placeholder = { Text("https://discord.com/api/webhooks/...") },
+                    singleLine = true,
                 )
             }
-        }
-        AnimatedVisibility(visible = (alertsMask and AlertFlags.KEYWORD) != 0) {
-            OutlinedTextField(
-                value = alertKeyword,
-                onValueChange = onAlertKeyword,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Alert keyword") },
-                placeholder = { Text("e.g. your username or admin") },
-                singleLine = true,
-            )
-        }
-    }
-
-    SettingsCard("Discord webhook (optional)") {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                if (webhookUrl.isNotBlank()) "Configured" else "Forward alerts to Discord",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (webhookUrl.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            IconButton(onClick = { webhookExpanded = !webhookExpanded }) {
-                Icon(
-                    if (webhookExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
-                    contentDescription = "Toggle webhook",
-                )
-            }
-        }
-        AnimatedVisibility(visible = webhookExpanded) {
-            OutlinedTextField(
-                value = webhookUrl,
-                onValueChange = onWebhookUrl,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Webhook URL") },
-                placeholder = { Text("https://discord.com/api/webhooks/...") },
-                singleLine = true,
-            )
         }
     }
 }

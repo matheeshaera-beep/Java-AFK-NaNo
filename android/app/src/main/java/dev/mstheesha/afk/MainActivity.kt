@@ -32,12 +32,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -45,7 +43,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -53,19 +50,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onStart() {
@@ -130,10 +123,10 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AfkApp(isDark: Boolean) {
-    val ctx = LocalContext.current
     val dao = AppGraph.db.serverDao()
     val servers by dao.all().collectAsState(initial = emptyList())
     val activeCount by AppGraph.activeCount.collectAsState(initial = 0)
+    val accounts by EngineHost.accountsFlow().collectAsState()
     val reduced = LocalReducedMotion.current
 
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -143,8 +136,6 @@ private fun AfkApp(isDark: Boolean) {
     var backProgress by remember { mutableFloatStateOf(0f) }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val listScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     fun openServer(id: Long) {
         backProgress = 0f
@@ -164,53 +155,38 @@ private fun AfkApp(isDark: Boolean) {
         }
     }
 
-    val scaffoldModifier = if (selectedId == null) {
-        Modifier.nestedScroll(listScrollBehavior.nestedScrollConnection)
-    } else {
-        Modifier
-    }
-
     Scaffold(
-        modifier = scaffoldModifier,
         topBar = {
             if (selectedId == null) {
-                LargeTopAppBar(
-                    scrollBehavior = listScrollBehavior,
+                val primaryAccount = accounts.firstOrNull { it.key == KeystoreTokenStore.DEFAULT_KEY }
+                    ?: accounts.firstOrNull()
+                TopAppBar(
                     title = {
                         Text(
-                            "Java AFK",
+                            "Java AFK NaNo",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
                     actions = {
-                        if (servers.isNotEmpty()) {
-                            if (activeCount > 0) {
-                                TextButton(onClick = { AppGraph.stopAllSessions() }) {
-                                    Icon(AppIcons.Stop, null, Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Stop all")
-                                }
-                            } else {
-                                TextButton(onClick = {
-                                    var started = 0
-                                    for (s in servers) {
-                                        if (AppGraph.startServer(ctx, s)) started++ else break
-                                    }
-                                    if (started < servers.size) {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("Reached max concurrent bots limit ($started started)")
-                                        }
-                                    }
-                                }) {
-                                    Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Start all")
-                                }
+                        if (activeCount > 0) {
+                            TextButton(onClick = { AppGraph.stopAllSessions() }) {
+                                Icon(AppIcons.Stop, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Stop all")
                             }
                         }
                         IconButton(onClick = { showAccountsSheet = true }) {
-                            Icon(AppIcons.ManageAccounts, contentDescription = "Microsoft accounts")
+                            if (primaryAccount != null) {
+                                PlayerAvatar(
+                                    uuid = primaryAccount.uuid,
+                                    name = primaryAccount.name,
+                                    size = 26.dp,
+                                    cornerRadius = 7.dp,
+                                )
+                            } else {
+                                Icon(AppIcons.ManageAccounts, contentDescription = "Microsoft accounts")
+                            }
                         }
                         IconButton(onClick = { showAppSettingsSheet = true }) {
                             Icon(AppIcons.Tune, contentDescription = "App settings")

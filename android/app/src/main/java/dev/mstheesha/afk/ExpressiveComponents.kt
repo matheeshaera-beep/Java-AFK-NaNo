@@ -1,10 +1,14 @@
 package dev.mstheesha.afk
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -13,10 +17,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -29,6 +35,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,7 +66,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,13 +80,50 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+/** Unified fraction of screen height shared by all bottom sheets for consistent geometry. */
+const val SHEET_HEIGHT_FRACTION = 0.76f
+
+/**
+ * Smooth, non-snapping expand/collapse container for toggle-revealed controls.
+ * Places [topSpacing] inside the animated block so no trailing gap snaps shut
+ * on the final frame of collapse.
+ */
+@Composable
+fun SmoothExpand(
+    visible: Boolean,
+    topSpacing: Dp = 8.dp,
+    content: @Composable () -> Unit,
+) {
+    val reduced = LocalReducedMotion.current
+    val sizeSpec = tween<IntSize>(
+        durationMillis = if (reduced) 0 else 220,
+        easing = FastOutSlowInEasing,
+    )
+    val alphaSpec = tween<Float>(durationMillis = if (reduced) 0 else 160)
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.clipToBounds(),
+        enter = expandVertically(animationSpec = sizeSpec, expandFrom = Alignment.Top) + fadeIn(alphaSpec),
+        exit = shrinkVertically(animationSpec = sizeSpec, shrinkTowards = Alignment.Top) + fadeOut(alphaSpec),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            if (topSpacing > 0.dp) Spacer(Modifier.height(topSpacing))
+            content()
+        }
+    }
+}
 
 /**
  * Bounded LRU memory cache for server favicons (replaces the old clear-all map).
@@ -88,6 +134,116 @@ object FaviconCache {
     operator fun get(key: String): Bitmap? = cache.get(key)
     operator fun set(key: String, bmp: Bitmap) {
         cache.put(key, bmp)
+    }
+}
+
+/**
+ * Bounded LRU + disk cache for Minecraft player head avatars so signed-in
+ * Microsoft accounts display their skin head without re-fetching on every open.
+ */
+object SkinAvatarCache {
+    private val cache = object : LruCache<String, Bitmap>(32) {}
+
+    operator fun get(key: String): Bitmap? = cache.get(key)
+
+    fun fetch(context: Context, uuid: String, name: String): Bitmap? {
+        val cleanUuid = uuid.replace("-", "").trim()
+        val key = cleanUuid.ifEmpty { name.trim().lowercase(Locale.US) }
+        if (key.isEmpty()) return null
+        cache.get(key)?.let { return it }
+
+        val dir = File(context.cacheDir, "skins").apply { mkdirs() }
+        val file = File(dir, "$key.png")
+        if (file.isFile && file.length() > 0L) {
+            BitmapFactory.decodeFile(file.absolutePath)?.let { bmp ->
+                cache.put(key, bmp)
+                return bmp
+            }
+        }
+
+        val urls = buildList {
+            if (cleanUuid.isNotEmpty()) add("https://mc-heads.net/avatar/$cleanUuid/64")
+            if (name.isNotBlank()) add("https://minotar.net/helm/${name.trim()}/64.png")
+        }
+        for (u in urls) {
+            try {
+                val conn = (URL(u).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    setRequestProperty("User-Agent", "JavaAFKNaNo/4.0")
+                }
+                try {
+                    if (conn.responseCode == 200) {
+                        val bytes = conn.inputStream.use { it.readBytes() }
+                        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (bmp != null) {
+                            runCatching { file.writeBytes(bytes) }
+                            cache.put(key, bmp)
+                            return bmp
+                        }
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+}
+
+/**
+ * Pixel-crisp Minecraft player head avatar with disk/memory caching and
+ * crossfade fallback to an initial-letter tile.
+ */
+@Composable
+fun PlayerAvatar(
+    uuid: String,
+    name: String,
+    size: Dp,
+    cornerRadius: Dp = 10.dp,
+) {
+    val ctx = LocalContext.current
+    val cacheKey = uuid.replace("-", "").ifEmpty { name.lowercase(Locale.US) }
+    var bitmap by remember(cacheKey) { mutableStateOf(SkinAvatarCache[cacheKey]) }
+
+    LaunchedEffect(cacheKey) {
+        if (bitmap == null && cacheKey.isNotEmpty()) {
+            bitmap = withContext(Dispatchers.IO) { SkinAvatarCache.fetch(ctx, uuid, name) }
+        }
+    }
+
+    val reduced = LocalReducedMotion.current
+    Crossfade(
+        targetState = bitmap,
+        animationSpec = tween(if (reduced) 0 else 200),
+        label = "player_skin",
+    ) { bmp ->
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.None,
+                modifier = Modifier
+                    .size(size)
+                    .clip(RoundedCornerShape(cornerRadius)),
+            )
+        } else {
+            Box(
+                Modifier
+                    .size(size)
+                    .clip(RoundedCornerShape(cornerRadius))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    name.take(1).uppercase().ifEmpty { "?" },
+                    style = if (size >= 34.dp) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
     }
 }
 

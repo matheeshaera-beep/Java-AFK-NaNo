@@ -3,23 +3,26 @@
 # Java AFK NaNo  
 **Lightweight Android Minecraft Java AFK Bot**
 
+[![Version](https://img.shields.io/badge/Version-4.0-emerald.svg)]()
 [![Platform](https://img.shields.io/badge/Platform-Android-green.svg)]()
 [![Language](https://img.shields.io/badge/Language-Kotlin-purple.svg)]()
-[![Size](https://img.shields.io/badge/Size-~3MB-blue.svg)]()
+[![Size](https://img.shields.io/badge/Size-~2.8MB-blue.svg)]()
 
 </div>
 
 ## Overview
 
-Java AFK NaNo is the lightweight edition of Java AFK. It is built for users who want a simple, low-usage AFK bot without the heavier embedded Node.js runtime. credits to kakashi lite for making the engine :)
+Java AFK NaNo is the lightweight edition of Java AFK. It is built for users who want a simple, low-usage AFK bot without the heavier embedded Node.js runtime. Credits to kakashi lite for making the engine :)
 
 ## Core Capabilities
 
-- **Pure Kotlin implementation**
-- **Low RAM usage**
-- **Lower data usage**
-- **Lightweight APK**
-- **Multi-bot friendly without a fixed limit**
+- **Pure Kotlin protocol engine** — supports Minecraft Java 1.8 through 26.1 (46 protocols) with zero Node.js overhead
+- **Zero-idle resource footprint** — lazy engine startup and zero background timers when no bots are running
+- **Low RAM & data usage** — protocol-level chat filtering, configurable view distance, and compact buffers
+- **Multi-account Microsoft auth** — encrypted with Android Keystore AES-GCM, with live Minecraft skin head avatars
+- **Multi-bot friendly** — run multiple servers concurrently with configurable concurrency caps, Wi-Fi-only guardrail, and low-battery auto-stop
+- **Automation & Safety** — startup command sequences, chat auto-triggers, anti-AFK movement (Jump / Look / Mix), auto-respawn, auto-stop timer, low-HP disconnect, phone alerts, and optional Discord webhooks
+- **Material 3 Expressive UI** — emerald Light / Dark / AMOLED + Material You themes, smooth transitions, unified tabbed settings sheets, and 1-tap log/chat copy
 
 ## Comparison
 
@@ -53,7 +56,7 @@ Java AFK NaNo is the lightweight edition of Java AFK. It is built for users who 
 ## Quick Start
 
 1. Install the latest APK from the [Releases](../../releases) page.
-2. Add your server.
-3. Tap **Start**.
-4. Sign in if required.
+2. Add your server with the **+** button.
+3. Tap the play toggle to start.
+4. Sign in with Microsoft if required (or manage accounts from the top bar).
 5. The bot connects and stays online with minimal resource usage.
