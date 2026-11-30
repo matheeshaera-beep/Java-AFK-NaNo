@@ -3,10 +3,11 @@
 # Java AFK NaNo  
 **Lightweight Android Minecraft Java AFK Bot**
 
-[![Version](https://img.shields.io/badge/Version-4.0-emerald.svg)]()
+[![Version](https://img.shields.io/badge/Version-4.1-emerald.svg)]()
 [![Platform](https://img.shields.io/badge/Platform-Android-green.svg)]()
 [![Language](https://img.shields.io/badge/Language-Kotlin-purple.svg)]()
 [![Size](https://img.shields.io/badge/Size-~2.8MB-blue.svg)]()
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
 
 </div>
 
@@ -60,3 +61,15 @@ Java AFK NaNo is the lightweight edition of Java AFK. It is built for users who 
 3. Tap the play toggle to start.
 4. Sign in with Microsoft if required (or manage accounts from the top bar).
 5. The bot connects and stays online with minimal resource usage.
+
+## Security & Privacy
+
+- **Official Microsoft OAuth 2.0 device-code login:** Sign-in goes straight from your device to Microsoft (`login.live.com` -> Xbox Live -> XSTS -> Minecraft Services). Java AFK NaNo never sees or handles your Microsoft password.
+- **Why Microsoft's login page mentions Xbox / Nintendo Switch:** The app uses the standard public Minecraft OAuth client ID (`00000000441cc96b` in `android/engine/src/main/kotlin/dev/mstheesha/afk/engine/Auth.kt`), which Microsoft labels under Xbox / Nintendo Switch.
+- **Encrypted local token storage:** Refresh and access tokens are encrypted with a non-exportable 256-bit AES-GCM key inside Android Keystore (`KeystoreTokenStore.kt`) and stored in `MODE_PRIVATE` SharedPreferences. `android:allowBackup="false"` blocks ADB and cloud backups from extracting tokens.
+- **Zero third-party servers or telemetry:** No analytics, no token logging, and no backend proxy. Network traffic only goes to official Microsoft/Minecraft auth endpoints, the Minecraft servers you add, Minecraft skin avatars, and optional official Discord webhook URLs (`https://discord.com/api/webhooks/...`).
+- **Verifiable releases:** Check the `.sha256` checksum file attached to each GitHub Release to verify your downloaded APK before installing.
+
+## License
+
+Java AFK NaNo is open-source software licensed under the [GNU General Public License v3.0 (GPL-3.0)](./LICENSE).

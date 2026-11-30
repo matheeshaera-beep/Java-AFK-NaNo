@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -390,16 +393,54 @@ fun AppSettingsSheet(
                                             )
                                         }
                                     }
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text("Material You colors", style = MaterialTheme.typography.bodyLarge)
+                                            Switch(
+                                                checked = dynamicColor,
+                                                onCheckedChange = { Prefs.setDynamicColor(context, it) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        "About & Support",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        "Open-source under GPL-3.0. Found an issue or want to inspect the code?",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                     Row(
                                         Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Text("Material You colors", style = MaterialTheme.typography.bodyLarge)
-                                        Switch(
-                                            checked = dynamicColor,
-                                            onCheckedChange = { Prefs.setDynamicColor(context, it) },
-                                        )
+                                        OutlinedButton(
+                                            onClick = { openExternalUrl(context, GITHUB_REPO_URL) },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Text("Source Code", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        FilledTonalButton(
+                                            onClick = { openExternalUrl(context, buildBugReportUrl()) },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Text("Report a Bug", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
                                     }
                                 }
                             }
@@ -600,6 +641,44 @@ private fun SettingsFooter() {
 private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
     val pm = context.getSystemService(PowerManager::class.java)
     return pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+}
+
+private const val GITHUB_REPO_URL = "https://github.com/matheeshaera-beep/Java-AFK-NaNo"
+private const val GITHUB_NEW_ISSUE_URL = "https://github.com/matheeshaera-beep/Java-AFK-NaNo/issues/new"
+
+private fun buildBugReportUrl(): String {
+    val device = listOf(Build.MANUFACTURER, Build.MODEL)
+        .filter { it.isNotBlank() }
+        .distinct()
+        .joinToString(" ")
+    val body = buildString {
+        appendLine("## Describe the bug")
+        appendLine()
+        appendLine()
+        appendLine("## Steps to reproduce")
+        appendLine("1. ")
+        appendLine()
+        appendLine("## Environment")
+        appendLine("- **App version:** v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        appendLine("- **Android version:** Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        appendLine("- **Device model:** $device")
+        appendLine("- **Minecraft server version & software:** ")
+    }
+    return Uri.parse(GITHUB_NEW_ISSUE_URL)
+        .buildUpon()
+        .appendQueryParameter("template", "bug_report.md")
+        .appendQueryParameter("body", body)
+        .build()
+        .toString()
+}
+
+private fun openExternalUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 }
 
 private fun requestIgnoreBatteryOptimizations(context: Context) {
